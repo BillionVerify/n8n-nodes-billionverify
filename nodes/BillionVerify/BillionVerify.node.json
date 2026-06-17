@@ -1,0 +1,27 @@
+{
+	"node": "n8n-nodes-base.billionVerify",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Marketing", "Data & Storage"],
+	"resources": {
+		"credentialDocumentation": [
+			{
+				"url": "https://billionverify.com/n8n"
+			}
+		],
+		"primaryDocumentation": [
+			{
+				"url": "https://billionverify.com/n8n"
+			}
+		]
+	},
+	"alias": [
+		"email",
+		"verify",
+		"validation",
+		"deliverability",
+		"bounce",
+		"disposable",
+		"catch-all"
+	]
+}
