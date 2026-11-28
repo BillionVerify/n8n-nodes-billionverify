@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- The package homepage now points to the README on GitHub; the old `billionverify.com/n8n` link returned 404.
+
 ## 0.2.0
 
 - Rebuilt on `@n8n/node-cli` with the official community node lint rules (0 errors, 0 warnings) and a GitHub Actions publish workflow with npm provenance.

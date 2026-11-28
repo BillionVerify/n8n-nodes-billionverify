@@ -1,9 +1,9 @@
 {
 	"name": "n8n-nodes-billionverify",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "n8n community node for BillionVerify: verify single emails and lists, run file verification jobs, find emails on company domains, manage webhooks, and trigger workflows when file jobs finish.",
 	"license": "MIT",
-	"homepage": "https://billionverify.com/n8n",
+	"homepage": "https://github.com/BillionVerify/n8n-nodes-billionverify#readme",
 	"keywords": [
 		"n8n-community-node-package",
 		"billionverify",
