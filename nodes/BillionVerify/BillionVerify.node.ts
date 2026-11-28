@@ -1,244 +1,87 @@
-import {
+import type {
 	IExecuteFunctions,
-	IDataObject,
+	JsonObject,
 	INodeExecutionData,
 	INodeType,
 	INodeTypeDescription,
-	NodeConnectionType,
-	NodeApiError,
-	IHttpRequestMethods,
-	IHttpRequestOptions,
 } from 'n8n-workflow';
+import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
+import { accountDescription, executeAccount } from './resources/account';
+import { emailDescription, executeEmail } from './resources/email';
+import { emailFinderDescription, executeEmailFinder } from './resources/emailFinder';
+import { executeFile, fileDescription } from './resources/file';
+import { executeWebhook, webhookDescription } from './resources/webhook';
+import { CREDENTIAL_NAME } from './shared/transport';
 
+// Programmatic style: file uploads need multipart binary bodies, results come back
+// as CSV binaries, and Verify Bulk fans one API response out into one item per email.
 export class BillionVerify implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'BillionVerify',
 		name: 'billionVerify',
-		icon: 'file:billionverify.svg',
+		icon: {
+			light: 'file:../../icons/billionverify.svg',
+			dark: 'file:../../icons/billionverify.dark.svg',
+		},
 		group: ['transform'],
 		version: 1,
-		subtitle: '={{$parameter["operation"]}}',
-		description: 'Verify email addresses and clean lists with BillionVerify',
+		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
+		description: 'Verify email addresses, clean lists, and find emails on company domains',
 		defaults: {
 			name: 'BillionVerify',
 		},
-		// Allow AI Agents to call this node as a tool.
 		usableAsTool: true,
-		inputs: ['main'] as [NodeConnectionType],
-		outputs: ['main'] as [NodeConnectionType],
+		inputs: [NodeConnectionTypes.Main],
+		outputs: [NodeConnectionTypes.Main],
 		credentials: [
 			{
-				name: 'billionVerifyApi',
+				name: CREDENTIAL_NAME,
 				required: true,
 			},
 		],
-		requestDefaults: {
-			baseURL: '={{$credentials.baseUrl}}',
-			headers: {
-				'Content-Type': 'application/json',
-			},
-		},
 		properties: [
 			{
-				displayName: 'Operation',
-				name: 'operation',
+				displayName: 'Resource',
+				name: 'resource',
 				type: 'options',
 				noDataExpression: true,
 				options: [
-					{
-						name: 'Verify Email',
-						value: 'verify',
-						action: 'Verify a single email address',
-						description: 'Validate one email address in real time (uses 1 credit)',
-					},
-					{
-						name: 'Verify Emails (Bulk)',
-						value: 'verifyBulk',
-						action: 'Verify a batch of up to 50 email addresses',
-						description: 'Validate up to 50 email addresses in one synchronous call',
-					},
-					{
-						name: 'Check Disposable',
-						value: 'checkDisposable',
-						action: 'Check whether an email uses a disposable domain',
-						description: 'Detect disposable/temporary email domains (free, no credits)',
-					},
+					{ name: 'Account', value: 'account' },
+					{ name: 'Email', value: 'email' },
+					{ name: 'Email Finder', value: 'emailFinder' },
+					{ name: 'File', value: 'file' },
+					{ name: 'Webhook', value: 'webhook' },
 				],
-				default: 'verify',
+				default: 'email',
 			},
-
-			// ---------------------------------------------------------------
-			//         operation: verify (single)
-			// ---------------------------------------------------------------
-			{
-				displayName: 'Email',
-				name: 'email',
-				type: 'string',
-				required: true,
-				default: '',
-				placeholder: 'name@example.com',
-				description: 'The email address to verify',
-				displayOptions: {
-					show: {
-						operation: ['verify', 'checkDisposable'],
-					},
-				},
-			},
-
-			// ---------------------------------------------------------------
-			//         operation: verifyBulk
-			// ---------------------------------------------------------------
-			{
-				displayName: 'Emails',
-				name: 'emails',
-				type: 'string',
-				required: true,
-				default: '',
-				placeholder: 'a@example.com, b@example.com',
-				description:
-					'Comma-separated list of email addresses (max 50). For larger lists use the file verification API.',
-				displayOptions: {
-					show: {
-						operation: ['verifyBulk'],
-					},
-				},
-			},
-
-			// ---------------------------------------------------------------
-			//         shared options for verify + verifyBulk
-			// ---------------------------------------------------------------
-			{
-				displayName: 'Additional Options',
-				name: 'additionalOptions',
-				type: 'collection',
-				placeholder: 'Add Option',
-				default: {},
-				displayOptions: {
-					show: {
-						operation: ['verify', 'verifyBulk'],
-					},
-				},
-				options: [
-					{
-						displayName: 'Check SMTP',
-						name: 'check_smtp',
-						type: 'boolean',
-						default: true,
-						description:
-							'Whether to perform a live SMTP mailbox check for higher accuracy. Leave on for best results.',
-					},
-					{
-						displayName: 'Include Domain Reputation',
-						name: 'include_domain_reputation',
-						type: 'boolean',
-						default: false,
-						description: 'Whether to include MX IP blacklist/reputation data in the result',
-					},
-					{
-						displayName: 'Force Refresh',
-						name: 'force_refresh',
-						type: 'boolean',
-						default: false,
-						description:
-							'Whether to bypass all caches and re-verify from scratch (single verify only, always charges 1 credit)',
-						displayOptions: {
-							show: {
-								'/operation': ['verify'],
-							},
-						},
-					},
-				],
-			},
+			...emailDescription,
+			...fileDescription,
+			...accountDescription,
+			...webhookDescription,
+			...emailFinderDescription,
 		],
 	};
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const items = this.getInputData();
 		const returnData: INodeExecutionData[] = [];
-		const operation = this.getNodeParameter('operation', 0) as string;
 
 		for (let i = 0; i < items.length; i++) {
 			try {
-				let requestOptions: IHttpRequestOptions;
-
-				if (operation === 'verify') {
-					const email = this.getNodeParameter('email', i) as string;
-					const options = this.getNodeParameter('additionalOptions', i, {}) as IDataObject;
-					const body: IDataObject = { email };
-					if (options.check_smtp !== undefined) body.check_smtp = options.check_smtp;
-					if (options.include_domain_reputation !== undefined)
-						body.include_domain_reputation = options.include_domain_reputation;
-					if (options.force_refresh !== undefined) body.force_refresh = options.force_refresh;
-
-					requestOptions = {
-						method: 'POST' as IHttpRequestMethods,
-						url: '/v1/verify',
-						body,
-						json: true,
-					};
-				} else if (operation === 'verifyBulk') {
-					const rawEmails = this.getNodeParameter('emails', i) as string;
-					const emails = rawEmails
-						.split(',')
-						.map((e) => e.trim())
-						.filter((e) => e.length > 0);
-
-					if (emails.length === 0) {
-						throw new NodeApiError(this.getNode(), {
-							message: 'No emails provided for bulk verification',
-						});
-					}
-					if (emails.length > 50) {
-						throw new NodeApiError(this.getNode(), {
-							message: `Bulk verification accepts at most 50 emails per call (received ${emails.length}). Use the file verification API for larger lists.`,
-						});
-					}
-
-					const options = this.getNodeParameter('additionalOptions', i, {}) as IDataObject;
-					const body: IDataObject = { emails };
-					if (options.check_smtp !== undefined) body.check_smtp = options.check_smtp;
-					if (options.include_domain_reputation !== undefined)
-						body.include_domain_reputation = options.include_domain_reputation;
-
-					requestOptions = {
-						method: 'POST' as IHttpRequestMethods,
-						url: '/v1/batch',
-						body,
-						json: true,
-					};
-				} else {
-					// checkDisposable
-					const email = this.getNodeParameter('email', i) as string;
-					requestOptions = {
-						method: 'GET' as IHttpRequestMethods,
-						url: '/v1/verify/disposable',
-						qs: { email },
-						json: true,
-					};
-				}
-
-				const response = (await this.helpers.httpRequestWithAuthentication.call(
-					this,
-					'billionVerifyApi',
-					requestOptions,
-				)) as IDataObject;
-
-				// Unwrap the standard { success, code, message, data } envelope.
-				const payload = (response.data ?? response) as IDataObject;
-
-				if (operation === 'verifyBulk' && Array.isArray(payload.results)) {
-					for (const result of payload.results as IDataObject[]) {
-						returnData.push({
-							json: result,
-							pairedItem: { item: i },
-						});
-					}
-				} else {
-					returnData.push({
-						json: payload,
-						pairedItem: { item: i },
+				const resource = this.getNodeParameter('resource', i) as string;
+				const operation = this.getNodeParameter('operation', i) as string;
+				let output: INodeExecutionData[];
+				if (resource === 'email') output = await executeEmail.call(this, operation, i);
+				else if (resource === 'file') output = await executeFile.call(this, operation, i);
+				else if (resource === 'account') output = await executeAccount.call(this, operation, i);
+				else if (resource === 'webhook') output = await executeWebhook.call(this, operation, i);
+				else if (resource === 'emailFinder')
+					output = await executeEmailFinder.call(this, operation, i);
+				else
+					throw new NodeOperationError(this.getNode(), `Unsupported resource: ${resource}`, {
+						itemIndex: i,
 					});
-				}
+				returnData.push(...output);
 			} catch (error) {
 				if (this.continueOnFail()) {
 					returnData.push({
@@ -247,7 +90,11 @@ export class BillionVerify implements INodeType {
 					});
 					continue;
 				}
-				throw error;
+				// Both constructors hand back an error that is already of their type.
+				if (error instanceof NodeApiError) {
+					throw new NodeApiError(this.getNode(), error as unknown as JsonObject, { itemIndex: i });
+				}
+				throw new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
 			}
 		}
 

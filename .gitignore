@@ -1,11 +1,9 @@
 node_modules
 dist
-.tmp
-tmp
 *.tsbuildinfo
 npm-debug.log*
 .DS_Store
 
-# Local secrets — never commit
+# Local secrets, never commit
 .env
 .env.local

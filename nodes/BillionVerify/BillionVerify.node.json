@@ -1,17 +1,17 @@
 {
-	"node": "n8n-nodes-base.billionVerify",
+	"node": "n8n-nodes-billionverify.billionVerify",
 	"nodeVersion": "1.0",
 	"codexVersion": "1.0",
-	"categories": ["Marketing", "Data & Storage"],
+	"categories": ["Marketing & Content", "Data & Storage"],
 	"resources": {
 		"credentialDocumentation": [
 			{
-				"url": "https://billionverify.com/n8n"
+				"url": "https://github.com/BillionVerify/n8n-nodes-billionverify#credentials"
 			}
 		],
 		"primaryDocumentation": [
 			{
-				"url": "https://billionverify.com/n8n"
+				"url": "https://github.com/BillionVerify/n8n-nodes-billionverify#operations"
 			}
 		]
 	},
@@ -22,6 +22,7 @@
 		"deliverability",
 		"bounce",
 		"disposable",
-		"catch-all"
+		"catch-all",
+		"email finder"
 	]
 }

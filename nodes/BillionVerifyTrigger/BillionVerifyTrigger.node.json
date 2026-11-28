@@ -1,0 +1,19 @@
+{
+	"node": "n8n-nodes-billionverify.billionVerifyTrigger",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Marketing & Content", "Data & Storage"],
+	"resources": {
+		"credentialDocumentation": [
+			{
+				"url": "https://github.com/BillionVerify/n8n-nodes-billionverify#credentials"
+			}
+		],
+		"primaryDocumentation": [
+			{
+				"url": "https://github.com/BillionVerify/n8n-nodes-billionverify#billionverify-trigger"
+			}
+		]
+	},
+	"alias": ["email verification", "file completed", "domain search completed", "webhook"]
+}

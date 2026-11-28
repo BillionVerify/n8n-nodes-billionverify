@@ -1,7 +1,8 @@
-import {
+import type {
 	IAuthenticateGeneric,
 	ICredentialTestRequest,
 	ICredentialType,
+	Icon,
 	INodeProperties,
 } from 'n8n-workflow';
 
@@ -10,7 +11,12 @@ export class BillionVerifyApi implements ICredentialType {
 
 	displayName = 'BillionVerify API';
 
-	documentationUrl = 'https://billionverify.com/n8n';
+	icon: Icon = {
+		light: 'file:../icons/billionverify.svg',
+		dark: 'file:../icons/billionverify.dark.svg',
+	};
+
+	documentationUrl = 'https://github.com/BillionVerify/n8n-nodes-billionverify#credentials';
 
 	properties: INodeProperties[] = [
 		{
@@ -21,14 +27,15 @@ export class BillionVerifyApi implements ICredentialType {
 			default: '',
 			required: true,
 			description:
-				'Your BillionVerify API key. Create one at https://billionverify.com under Dashboard → API Keys. It starts with "sk_".',
+				'Your BillionVerify API key. Create one in the BillionVerify dashboard under API Keys.',
 		},
 		{
 			displayName: 'Base URL',
 			name: 'baseUrl',
 			type: 'string',
 			default: 'https://api.billionverify.com',
-			description: 'The BillionVerify API base URL. Leave as default unless instructed otherwise.',
+			description:
+				'The BillionVerify API base URL. Keep the default unless support tells you otherwise.',
 		},
 	];
 
@@ -36,21 +43,17 @@ export class BillionVerifyApi implements ICredentialType {
 		type: 'generic',
 		properties: {
 			headers: {
-				'BILLIONVERIFY-API-KEY': '={{$credentials.apiKey}}',
+				'BV-API-KEY': '={{$credentials.apiKey}}',
 			},
 		},
 	};
 
-	// Validates the key without consuming credits: the disposable lookup is free
-	// and still requires a valid API key (invalid keys return HTTP 401).
+	// GET /v1/credits needs a valid key and never consumes credits.
 	test: ICredentialTestRequest = {
 		request: {
 			baseURL: '={{$credentials.baseUrl}}',
-			url: '/v1/verify/disposable',
+			url: '/v1/credits',
 			method: 'GET',
-			qs: {
-				email: 'credential-check@mailinator.com',
-			},
 		},
 	};
 }
