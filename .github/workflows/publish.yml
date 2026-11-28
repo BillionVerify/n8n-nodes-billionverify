@@ -25,7 +25,9 @@
 #        Repository name:  n8n-nodes-billionverify
 #        Workflow name:    publish.yml
 #        Environment:      (leave blank unless you use GitHub Environments)
-#   4. The workflow never reads an NPM_TOKEN secret: GitHub's OIDC token is
+#   4. Permission: npm stage publish. Each tag stages the version; approve it
+#      under npmjs.com > Staged Packages (2FA) to publish it.
+#   5. The workflow never reads an NPM_TOKEN secret: GitHub's OIDC token is
 #      exchanged for a short-lived npm token, and provenance is signed by
 #      GitHub's OIDC infrastructure. Trusted publishing needs npm >= 11.5.1,
 #      so the workflow upgrades npm first.
@@ -80,7 +82,20 @@ jobs:
       - name: Upgrade npm for trusted publishing
         run: npm install -g npm@latest
 
-      - name: Release
-        # Publishes to npm with a provenance attestation (requires id-token: write above).
-        # Lint and build run automatically as part of the release process.
-        run: npm run release
+      # The trusted publisher on npmjs.com only allows staged publishing: the
+      # workflow stages the version, and a maintainer approves it under
+      # npmjs.com > Staged Packages (2FA) before it goes live.
+      # These are the steps `n8n-node release` runs in CI, with `npm publish`
+      # replaced by `npm stage publish`. RELEASE_MODE lets the prepublishOnly
+      # guard (`n8n-node prerelease`) through.
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Stage on npm with provenance
+        run: npm stage publish
+        env:
+          RELEASE_MODE: 'true'
+          NPM_CONFIG_PROVENANCE: 'true'
